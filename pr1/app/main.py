@@ -13,7 +13,7 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 
 from . import weather
@@ -31,11 +31,13 @@ def index() -> str:
 
 @app.get("/api/weather")
 def api_weather(city: str):
-    """Повернути поточну погоду в місті у форматі JSON.
+    """Повернути поточну погоду або зрозумілу помилку у форматі JSON."""
+    if not city.strip():
+        raise HTTPException(status_code=400, detail="Введіть назву міста.")
 
-    Зараз виняток із модуля інтеграції не обробляється — застосунок просто
-    впаде з помилкою 500. Спроєктуйте обробку самі: які збої можливі, який
-    HTTP-статус відповідає кожному з них і що в такому разі отримає клієнт.
-    За критеріями приймання застосунок не має аварійно завершуватися.
-    """
-    return weather.get_current_weather(city)
+    try:
+        return weather.get_current_weather(city)
+    except weather.WeatherError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
